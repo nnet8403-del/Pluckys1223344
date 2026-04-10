@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Login</title>
+
+<style>
+body {
+  background:#0e1621;
+  color:white;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  font-family:Arial;
+}
+
+.box {
+  width:300px;
+}
+
+input, button {
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="box">
+  <h2>Вход</h2>
+
+  <input id="phone" placeholder="+79999999999">
+  <input id="code" placeholder="код">
+
+  <button onclick="getCode()">Получить код</button>
+  <button onclick="login()">Войти</button>
+</div>
+
+<script>
+async function getCode(){
+  const phone = document.getElementById("phone").value;
+
+  const res = await fetch('/get-code',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({phone})
+  });
+
+  const data = await res.json();
+
+  window.location.href = data.link;
+}
+
+async function login(){
+  const phone = document.getElementById("phone").value;
+  const code = document.getElementById("code").value;
+
+  const res = await fetch('/login',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({phone, code})
+  });
+
+  const data = await res.json();
+
+  if(data.ok){
+    localStorage.setItem("user", JSON.stringify(data.user));
+    window.location.href = "/chat.html";
+  } else {
+    alert("Ошибка");
+  }
+}
+</script>
+
+</body>
+</html>

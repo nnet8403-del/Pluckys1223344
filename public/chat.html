@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Chat</title>
+
+<style>
+body { margin:0; display:flex; height:100vh; font-family:Arial; }
+
+#sidebar {
+  width:300px;
+  background:#17212b;
+  color:white;
+}
+
+#chatList div {
+  padding:10px;
+  cursor:pointer;
+}
+
+#chatList div:hover {
+  background:#2b5278;
+}
+
+#chat {
+  flex:1;
+  display:flex;
+  flex-direction:column;
+}
+
+#messages {
+  flex:1;
+  padding:10px;
+  background:#e5ddd5;
+}
+
+.msg {
+  background:white;
+  margin:5px;
+  padding:10px;
+  border-radius:10px;
+}
+
+.me {
+  background:#dcf8c6;
+  margin-left:auto;
+}
+
+#input {
+  display:flex;
+}
+
+#input input { flex:1; }
+</style>
+</head>
+
+<body>
+
+<div id="sidebar">
+  <button onclick="createChat()">+ чат</button>
+  <div id="chatList"></div>
+</div>
+
+<div id="chat">
+  <div id="messages"></div>
+
+  <div id="input">
+    <input id="msg">
+    <button onclick="send()">➤</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let user = JSON.parse(localStorage.getItem("user"));
+let currentChat = "";
+const socket = io();
+
+socket.emit('login', user);
+
+// чаты
+async function loadChats(){
+  const res = await fetch('/chats');
+  const data = await res.json();
+
+  const list = document.getElementById('chatList');
+  list.innerHTML="";
+
+  for(let id in data){
+    const div=document.createElement('div');
+    div.innerText=data[id].name;
+
+    div.onclick=()=>openChat(id,data[id]);
+
+    list.appendChild(div);
+  }
+}
+
+// открыть чат
+function openChat(id,chat){
+  currentChat=id;
+  socket.emit('join',id);
+
+  const box=document.getElementById('messages');
+  box.innerHTML="";
+
+  chat.messages.forEach(render);
+}
+
+// рендер
+function render(msg){
+  const div=document.createElement('div');
+  div.className="msg";
+
+  if(msg.user.phone===user.phone){
+    div.classList.add("me");
+  }
+
+  div.innerText=msg.text;
+
+  document.getElementById('messages').appendChild(div);
+}
+
+// отправка
+function send(){
+  const text=document.getElementById('msg').value;
+
+  socket.emit('message',{
+    chatId:currentChat,
+    text,
+    user
+  });
+
+  document.getElementById('msg').value="";
+}
+
+socket.on('message',render);
+
+// создать чат
+async function createChat(){
+  const name=prompt("Название");
+
+  await fetch('/create-chat',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name})
+  });
+
+  loadChats();
+}
+
+loadChats();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h3 style="padding:10px;">Чаты</h3>
+  <div id="users"></div>
+</div>
+
+<div class="chat">
+  <div class="messages" id="messages"></div>
+
+  <div class="input">
+    <input id="text">
+    <button onclick="send()">➤</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+
+let me = JSON.parse(localStorage.getItem('user'));
+socket.emit('auth', me);
+
+let current = null;
+
+// 🔔 подписка на пуши
+async function subscribe(){
+  if(!('serviceWorker' in navigator)) return;
+
+  const reg = await navigator.serviceWorker.register('/sw.js');
+
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly:true,
+    applicationServerKey: 'ТВОЙ_PUBLIC_KEY'
+  });
+
+  await fetch('/subscribe',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(sub)
+  });
+}
+subscribe();
+
+// список пользователей
+socket.on('users',(list)=>{
+  document.getElementById('users').innerHTML =
+    list.filter(u=>u.id!==me.id)
+    .map(u=>`<div class="user" onclick="openChat('${u.id}','${u.name}')">${u.name}</div>`)
+    .join('');
+});
+
+function chatId(a,b){
+  return [a,b].sort().join('_');
+}
+
+function openChat(id){
+  current = id;
+  socket.emit('open',{a:me.id,b:id});
+
+  socket.on('chat:'+chatId(me.id,id),(msgs)=>{
+    render(msgs);
+  });
+}
+
+function render(msgs){
+  document.getElementById('messages').innerHTML =
+    msgs.map(m=>`
+      <div class="msg ${m.from===me.id?'me':'other'}">${m.text}</div>
+    `).join('');
+}
+
+function send(){
+  const text = document.getElementById('text').value;
+
+  socket.emit('msg',{
+    from: me.id,
+    to: current,
+    text
+  });
+
+  document.getElementById('text').value='';
+}
+</script>
+
+</body>
+</html>
